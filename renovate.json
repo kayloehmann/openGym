@@ -14,6 +14,9 @@
   },
   "automerge": false,
   "enabledManagers": ["npm", "dockerfile", "github-actions", "custom.regex"],
+  "github-actions": {
+    "managerFilePatterns": ["/^\\.gitea/workflows/.*\\.ya?ml$/"]
+  },
   "customManagers": [
     {
       "customType": "regex",

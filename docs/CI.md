@@ -6,5 +6,6 @@ This operational fork is authoritative at `kay/openGym` on the private Gitea ins
 
 `.gitea/workflows/trusted-container-smoke.yaml` is a separate post-main smoke test. It is manual-only and requires the offline, repository-scoped, ephemeral Apple runner procedure. It executes exactly one dynamically labelled host job against the current public Gitea `main` SHA, uses only `opengym-ci-*` Apple Container names, and never publishes, deploys, mounts NAS data, or uses application secrets. It is not a pull-request branch-protection check.
 
-The fork has no tags or releases. It deliberately publishes no images, APKs, Pages site, or release artifacts; those remain upstream concerns. The retained `.github` funding and issue-template files are inert upstream metadata. Renovate opens Gitea pull requests without automerge.
+The source policy job runs `git diff --check` across the complete pull-request diff and checks the pushed commit on `main`. Superseded runs for the same ref are cancelled, and every job has a timeout below the shared runner's 25-minute bound.
 
+The fork has no tags or releases. It deliberately publishes no images, APKs, Pages site, or release artifacts; those remain upstream concerns. The retained `.github` funding and issue-template files are inert upstream metadata. Renovate opens Gitea pull requests without automerge.

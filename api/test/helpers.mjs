@@ -9,6 +9,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+const REFERENCE_NOW = Date.now();
+
 /* The port a spawned server.js actually bound.
  *
  * Never pick one for it. Opening a listener on 0, reading the port, closing it and handing the
@@ -49,7 +51,7 @@ export function tempData() {
   return dir;
 }
 
-export const dateDaysAgo = daysAgo => new Date(Date.now() - daysAgo * 86400000).toISOString().slice(0, 10);
+export const dateDaysAgo = daysAgo => new Date(REFERENCE_NOW - daysAgo * 86400000).toISOString().slice(0, 10);
 
 export function writeState(dir, uid, S) {
   fs.writeFileSync(path.join(dir, 'state-' + uid + '.json'), JSON.stringify(S));
@@ -73,7 +75,7 @@ export function sampleState(over = {}) {
     bodyweight: [{ d: dateDaysAgo(20), w: 78 }, { d: dateDaysAgo(1), w: 78.5 }],
     customEx: [],
     workouts: [{
-      id: 'w1', d: dateDaysAgo(1), name: 'Full body A', start: Date.now() - 86400000, end: Date.now() - 86400000 + 45 * 60000, vol: 600, prs: [],
+      id: 'w1', d: dateDaysAgo(1), name: 'Full body A', start: REFERENCE_NOW - 86400000, end: REFERENCE_NOW - 86400000 + 45 * 60000, vol: 600, prs: [],
       entries: [{
         id: '0001', target: { sets: 3, reps: 10, weight: 20 },
         sets: [{ w: 20, r: 10, done: true, rpe: 9.5 }, { w: 20, r: 9, done: true, rpe: 10 }, { w: 20, r: 8, done: true, rpe: 10 }]

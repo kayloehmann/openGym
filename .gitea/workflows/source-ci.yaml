@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: source-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CI: "true"
   npm_config_audit: "false"
@@ -16,6 +20,7 @@ env:
 jobs:
   security-and-policy:
     runs-on: macstudio-wave1
+    timeout-minutes: 20
     container:
       image: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
     steps:
@@ -24,6 +29,15 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
+      - name: Reject whitespace errors
+        run: |
+          set -eu
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            test -n "${GITHUB_BASE_REF-}"
+            git diff --check "origin/$GITHUB_BASE_REF...HEAD"
+          else
+            git show --check --format= HEAD
+          fi
       - name: Scan full Git history
         uses: docker://ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
         with:
@@ -42,6 +56,7 @@ jobs:
 
   frontend:
     runs-on: macstudio-wave1
+    timeout-minutes: 20
     container:
       image: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
     steps:
@@ -64,6 +79,7 @@ jobs:
 
   mcp:
     runs-on: macstudio-wave1
+    timeout-minutes: 15
     container:
       image: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
     steps:
@@ -78,6 +94,7 @@ jobs:
 
   api:
     runs-on: macstudio-wave1
+    timeout-minutes: 20
     container:
       image: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
     steps:
@@ -94,6 +111,7 @@ jobs:
 
   catalogue:
     runs-on: macstudio-wave1
+    timeout-minutes: 15
     container:
       image: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
     steps:
@@ -102,4 +120,3 @@ jobs:
       - run: node scripts/catalogue/validate.mjs
       - run: node scripts/catalogue/build.mjs --check
       - run: node scripts/catalogue/check-media.mjs
-

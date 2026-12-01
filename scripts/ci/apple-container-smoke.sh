@@ -1,13 +1,34 @@
 #!/bin/sh
 set -eu
 container=/usr/local/bin/container
-source_dir=/Users/Shared/opengym-gitea-runner/work/$GITHUB_RUN_ID/source
-suffix=$GITHUB_RUN_ID
+run_id=${GITHUB_RUN_ID-}
+sha=${GITHUB_SHA-}
+ref=${GITHUB_REF-}
+case "$run_id" in ''|*[!0-9]*) echo "invalid GITHUB_RUN_ID" >&2; exit 64;; esac
+if [ "${#sha}" -ne 40 ]; then echo "invalid GITHUB_SHA" >&2; exit 64; fi
+case "$sha" in *[!0-9a-f]*) echo "invalid GITHUB_SHA" >&2; exit 64;; esac
+if [ "$ref" != refs/heads/main ]; then echo "invalid GITHUB_REF" >&2; exit 64; fi
+
+work_root=/Users/Shared/opengym-gitea-runner/work
+source_dir="$work_root/$run_id/source"
+test "$source_dir" = "$work_root/$run_id/source"
+suffix=$run_id
 default=opengym-ci-default-$suffix
 coach=opengym-ci-coach-$suffix
 published=opengym-ci-published-$suffix
 
-test "$GITHUB_REF" = refs/heads/main
+cleanup() {
+  set +e
+  for name in "$default" "$coach" "$published"; do
+    "$container" delete --force "$name" >/dev/null 2>&1 || true
+    "$container" image delete "$name" >/dev/null 2>&1 || true
+  done
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 test -d "$source_dir/api"
 "$container" build --target default --tag "$default" "$source_dir/api"
 "$container" build --target coach --tag "$coach" "$source_dir/api"
@@ -32,4 +53,3 @@ test "$("$container" run --rm "$coach" stat -c '%U %a' /coach-auth)" = 'coach 70
 "$container" run --rm "$published" node -e 'import("@anthropic-ai/claude-agent-sdk").then(()=>process.exit(1),()=>process.exit(0))'
 ! "$container" run --rm "$published" codex --version
 ! "$container" run --rm "$published" bwrap --version
-
