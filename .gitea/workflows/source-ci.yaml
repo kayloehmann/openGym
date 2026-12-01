@@ -38,7 +38,7 @@ jobs:
       - name: Lint Gitea workflows
         uses: docker://rhysd/actionlint:1.7.10@sha256:ef8299f97635c4c30e2298f48f30763ab782a4ad2c95b744649439a039421e36
         with:
-          args: -color -shellcheck= -pyflakes= .gitea/workflows/source-ci.yaml .gitea/workflows/trusted-container-smoke.yaml
+          args: -color -shellcheck= -pyflakes= -ignore='label "macstudio-wave1" is unknown' .gitea/workflows/source-ci.yaml .gitea/workflows/trusted-container-smoke.yaml
 
   frontend:
     runs-on: macstudio-wave1
