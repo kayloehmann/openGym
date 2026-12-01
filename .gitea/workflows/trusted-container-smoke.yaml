@@ -1,0 +1,43 @@
+name: Trusted Apple Container smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner_label:
+        description: Fresh label from the reviewed one-shot runner procedure
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  apple-container-smoke:
+    name: apple-container-smoke
+    runs-on: ${{ inputs.runner_label }}
+    steps:
+      - name: Clone exact public Gitea main revision
+        run: |
+          set -eu
+          test "$GITHUB_REF" = refs/heads/main
+          root="/Users/Shared/opengym-gitea-runner/work/$GITHUB_RUN_ID"
+          test ! -e "$root"
+          mkdir -m 700 "$root"
+          git clone --no-checkout --filter=blob:none https://gitea.loehmann.synology.me/kay/openGym.git "$root/source"
+          remote_sha=$(git -C "$root/source" ls-remote origin refs/heads/main | awk '{print $1}')
+          test "$remote_sha" = "$GITHUB_SHA"
+          git -C "$root/source" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$root/source" checkout --detach "$GITHUB_SHA"
+      - name: Build and verify all API image contracts
+        run: /Users/Shared/opengym-gitea-runner/work/$GITHUB_RUN_ID/source/scripts/ci/apple-container-smoke.sh
+      - name: Always remove namespaced test artifacts
+        if: always()
+        run: |
+          set +e
+          suffix="$GITHUB_RUN_ID"
+          for name in "opengym-ci-default-$suffix" "opengym-ci-coach-$suffix" "opengym-ci-published-$suffix"; do
+            /usr/local/bin/container delete --force "$name" 2>/dev/null || true
+            /usr/local/bin/container image delete "$name" 2>/dev/null || true
+          done
+          rm -rf -- "/Users/Shared/opengym-gitea-runner/work/$GITHUB_RUN_ID"
+

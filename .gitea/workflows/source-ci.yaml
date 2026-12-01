@@ -1,0 +1,105 @@
+name: Source CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  CI: "true"
+  npm_config_audit: "false"
+  npm_config_fund: "false"
+
+jobs:
+  security-and-policy:
+    runs-on: macstudio-wave1
+    container:
+      image: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Scan full Git history
+        uses: docker://ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+        with:
+          args: git --redact --log-opts="--full-history --diff-merges=first-parent HEAD" .
+      - run: npm ci --ignore-scripts
+      - run: npm run format:check
+      - name: Validate Renovate configuration
+        uses: docker://renovate/renovate:45.6.6@sha256:6892ec4dda6c07804798c43079b5c940aabb800285407253df30d15ba8cc5640
+        with:
+          entrypoint: renovate-config-validator
+          args: renovate.json
+      - name: Lint Gitea workflows
+        uses: docker://rhysd/actionlint:1.7.10@sha256:ef8299f97635c4c30e2298f48f30763ab782a4ad2c95b744649439a039421e36
+        with:
+          args: -color -shellcheck= -pyflakes= .gitea/workflows/source-ci.yaml .gitea/workflows/trusted-container-smoke.yaml
+
+  frontend:
+    runs-on: macstudio-wave1
+    container:
+      image: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
+      - run: npm test
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - run: node scripts/check-ios-plugins.mjs
+        working-directory: frontend
+      - run: node scripts/check-locales.mjs
+        working-directory: frontend
+      - run: node scripts/check-source-strings.mjs
+        working-directory: frontend
+      - run: npm run test:fatigue-probe
+        working-directory: frontend
+
+  mcp:
+    runs-on: macstudio-wave1
+    container:
+      image: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - run: npm ci --ignore-scripts
+        working-directory: mcp
+      - run: npm test
+        working-directory: mcp
+      - run: npm run check:node-loadable
+        working-directory: mcp
+
+  api:
+    runs-on: macstudio-wave1
+    container:
+      image: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - run: npm ci --omit=optional
+        working-directory: api
+      - run: npm test
+        working-directory: api
+      - run: node scripts/build-coach-assets.mjs --check
+      - run: npm ci --ignore-scripts
+      - run: node scripts/build-api-docs.mjs --check
+      - run: node api/scripts/check-core-loadable.mjs
+
+  catalogue:
+    runs-on: macstudio-wave1
+    container:
+      image: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - run: node scripts/catalogue/validate.mjs
+      - run: node scripts/catalogue/build.mjs --check
+      - run: node scripts/catalogue/check-media.mjs
+
