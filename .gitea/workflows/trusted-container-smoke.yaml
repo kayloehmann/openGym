@@ -1,61 +1,92 @@
 name: Trusted Apple Container smoke
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
-    inputs:
-      runner_label:
-        description: Fresh label from the reviewed one-shot runner procedure
-        required: true
-        type: string
 
 permissions:
   contents: read
 
+concurrency:
+  group: trusted-apple-container-main
+  cancel-in-progress: false
+
 jobs:
   apple-container-smoke:
     name: apple-container-smoke
-    runs-on: ${{ inputs.runner_label }}
+    if: github.repository == 'kay/openGym' && github.ref == 'refs/heads/main'
+    runs-on: macstudio-wave1
     timeout-minutes: 24
     steps:
-      - name: Clone exact public Gitea main revision
+      - name: Run fixed Apple Container contract on current main
+        env:
+          OPENGYM_APPLE_BROKER_KEY: ${{ secrets.OPENGYM_APPLE_BROKER_KEY }}
         run: |
           set -eu
-          run_id=${GITHUB_RUN_ID-}
-          sha=${GITHUB_SHA-}
-          ref=${GITHUB_REF-}
-          case "$run_id" in ''|*[!0-9]*) echo "invalid GITHUB_RUN_ID" >&2; exit 64;; esac
-          if [ "${#sha}" -ne 40 ]; then echo "invalid GITHUB_SHA" >&2; exit 64; fi
-          case "$sha" in *[!0-9a-f]*) echo "invalid GITHUB_SHA" >&2; exit 64;; esac
-          if [ "$ref" != refs/heads/main ]; then echo "invalid GITHUB_REF" >&2; exit 64; fi
-          work_root=/Users/Shared/opengym-gitea-runner/work
-          root="$work_root/$run_id"
-          test "$root" = "$work_root/$run_id"
-          test ! -e "$root"
-          mkdir -m 700 "$root"
-          git clone --no-checkout --filter=blob:none https://gitea.loehmann.synology.me/kay/openGym.git "$root/source"
-          remote_sha=$(git -C "$root/source" ls-remote origin refs/heads/main | awk '{print $1}')
-          test "$remote_sha" = "$sha"
-          git -C "$root/source" fetch --depth=1 origin "$sha"
-          git -C "$root/source" checkout --detach "$sha"
-      - name: Build and verify all API image contracts
-        run: |
-          set -eu
-          run_id=${GITHUB_RUN_ID-}
-          case "$run_id" in ''|*[!0-9]*) echo "invalid GITHUB_RUN_ID" >&2; exit 64;; esac
-          exec "/Users/Shared/opengym-gitea-runner/work/$run_id/source/scripts/ci/apple-container-smoke.sh"
-      - name: Always remove namespaced test artifacts
-        if: always()
-        run: |
-          set -eu
-          run_id=${GITHUB_RUN_ID-}
-          case "$run_id" in ''|*[!0-9]*) echo "refusing cleanup: invalid GITHUB_RUN_ID" >&2; exit 64;; esac
-          work_root=/Users/Shared/opengym-gitea-runner/work
-          run_root="$work_root/$run_id"
-          test "$run_root" = "$work_root/$run_id"
-          set +e
-          suffix="$run_id"
-          for name in "opengym-ci-default-$suffix" "opengym-ci-coach-$suffix" "opengym-ci-published-$suffix"; do
-            /usr/local/bin/container delete --force "$name" 2>/dev/null || true
-            /usr/local/bin/container image delete "$name" 2>/dev/null || true
-          done
-          rm -rf -- "$run_root"
+          node <<'NODE'
+          const crypto = require("node:crypto");
+          const http = require("node:http");
+
+          const repository = process.env.GITHUB_REPOSITORY || "";
+          const ref = process.env.GITHUB_REF || "";
+          const sha = process.env.GITHUB_SHA || "";
+          const runId = process.env.GITHUB_RUN_ID || "";
+          const key = process.env.OPENGYM_APPLE_BROKER_KEY || "";
+          if (repository !== "kay/openGym" || ref !== "refs/heads/main") throw new Error("untrusted repository or ref");
+          if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error("invalid GITHUB_SHA");
+          if (!/^[1-9][0-9]{0,18}$/.test(runId)) throw new Error("invalid GITHUB_RUN_ID");
+          if (!/^[0-9a-f]{64}$/.test(key)) throw new Error("broker key is unavailable");
+
+          const timestamp = String(Math.floor(Date.now() / 1000));
+          const body = JSON.stringify({ ref, repository, run_id: runId, sha });
+          const signature = "sha256=" + crypto.createHmac("sha256", Buffer.from(key, "hex"))
+            .update(timestamp + "." + body).digest("hex");
+          const maximumResponseBytes = 131072;
+          const request = http.request({
+            host: "host.docker.internal",
+            port: 19418,
+            path: "/v1/smoke",
+            method: "POST",
+            timeout: 1260000,
+            headers: {
+              "Content-Type": "application/json",
+              "Content-Length": Buffer.byteLength(body),
+              "X-OpenGym-Timestamp": timestamp,
+              "X-OpenGym-Signature": signature,
+            },
+          }, (response) => {
+            const chunks = [];
+            let size = 0;
+            response.on("data", (chunk) => {
+              size += chunk.length;
+              if (size > maximumResponseBytes) {
+                response.destroy(new Error("broker response exceeded 128 KiB"));
+                return;
+              }
+              chunks.push(chunk);
+            });
+            response.on("end", () => {
+              let result;
+              try {
+                result = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+              } catch {
+                throw new Error("broker returned invalid JSON");
+              }
+              if (response.statusCode !== 200 || result.ok !== true) {
+                throw new Error(String(result.error || `broker HTTP ${response.statusCode}`).slice(-65536));
+              }
+              if (result.repository !== repository || result.sha !== sha || String(result.run_id) !== runId) {
+                throw new Error("broker response identity mismatch");
+              }
+              process.stdout.write(String(result.output || "").slice(-65536));
+            });
+          });
+          request.on("timeout", () => request.destroy(new Error("broker request exceeded 21 minutes")));
+          request.on("error", (error) => {
+            console.error(error.message.slice(-65536));
+            process.exitCode = 1;
+          });
+          request.end(body);
+          NODE
