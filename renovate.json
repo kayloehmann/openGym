@@ -2,7 +2,6 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "Dependency updates for the Gitea-authoritative operational fork. No automerge or release publishing.",
   "extends": ["config:recommended", ":semanticCommitsDisabled", "docker:pinDigests"],
-  "platform": "gitea",
   "timezone": "Europe/Berlin",
   "schedule": ["* 0-6 1 * *"],
   "prConcurrentLimit": 5,
