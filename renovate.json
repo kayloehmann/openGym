@@ -9,7 +9,9 @@
   "prHourlyLimit": 0,
   "labels": ["dependencies"],
   "rangeStrategy": "bump",
-  "dependencyDashboard": true,
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "automerge": false,
   "enabledManagers": ["npm", "dockerfile", "github-actions", "custom.regex"],
   "customManagers": [
@@ -51,7 +53,6 @@
   ],
   "vulnerabilityAlerts": {
     "schedule": ["at any time"],
-    "labels": ["dependencies", "security"],
-    "prPriority": 10
+    "labels": ["dependencies", "security"]
   }
 }
