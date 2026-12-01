@@ -1,0 +1,61 @@
+name: Trusted Apple Container smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner_label:
+        description: Fresh label from the reviewed one-shot runner procedure
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  apple-container-smoke:
+    name: apple-container-smoke
+    runs-on: ${{ inputs.runner_label }}
+    timeout-minutes: 24
+    steps:
+      - name: Clone exact public Gitea main revision
+        run: |
+          set -eu
+          run_id=${GITHUB_RUN_ID-}
+          sha=${GITHUB_SHA-}
+          ref=${GITHUB_REF-}
+          case "$run_id" in ''|*[!0-9]*) echo "invalid GITHUB_RUN_ID" >&2; exit 64;; esac
+          if [ "${#sha}" -ne 40 ]; then echo "invalid GITHUB_SHA" >&2; exit 64; fi
+          case "$sha" in *[!0-9a-f]*) echo "invalid GITHUB_SHA" >&2; exit 64;; esac
+          if [ "$ref" != refs/heads/main ]; then echo "invalid GITHUB_REF" >&2; exit 64; fi
+          work_root=/Users/Shared/opengym-gitea-runner/work
+          root="$work_root/$run_id"
+          test "$root" = "$work_root/$run_id"
+          test ! -e "$root"
+          mkdir -m 700 "$root"
+          git clone --no-checkout --filter=blob:none https://gitea.loehmann.synology.me/kay/openGym.git "$root/source"
+          remote_sha=$(git -C "$root/source" ls-remote origin refs/heads/main | awk '{print $1}')
+          test "$remote_sha" = "$sha"
+          git -C "$root/source" fetch --depth=1 origin "$sha"
+          git -C "$root/source" checkout --detach "$sha"
+      - name: Build and verify all API image contracts
+        run: |
+          set -eu
+          run_id=${GITHUB_RUN_ID-}
+          case "$run_id" in ''|*[!0-9]*) echo "invalid GITHUB_RUN_ID" >&2; exit 64;; esac
+          exec "/Users/Shared/opengym-gitea-runner/work/$run_id/source/scripts/ci/apple-container-smoke.sh"
+      - name: Always remove namespaced test artifacts
+        if: always()
+        run: |
+          set -eu
+          run_id=${GITHUB_RUN_ID-}
+          case "$run_id" in ''|*[!0-9]*) echo "refusing cleanup: invalid GITHUB_RUN_ID" >&2; exit 64;; esac
+          work_root=/Users/Shared/opengym-gitea-runner/work
+          run_root="$work_root/$run_id"
+          test "$run_root" = "$work_root/$run_id"
+          set +e
+          suffix="$run_id"
+          for name in "opengym-ci-default-$suffix" "opengym-ci-coach-$suffix" "opengym-ci-published-$suffix"; do
+            /usr/local/bin/container delete --force "$name" 2>/dev/null || true
+            /usr/local/bin/container image delete "$name" 2>/dev/null || true
+          done
+          rm -rf -- "$run_root"

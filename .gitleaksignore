@@ -1,0 +1,6 @@
+# CocoaPods integrity checksum, not a credential.
+bf5eab1e710fb54a4a7fa240821029ac46705d7b:frontend/ios/App/Podfile.lock:generic-api-key:128
+# Deliberately non-secret Web Push fixture used by the browser tests.
+98e36d13bbca6a96d7ab6c9183ba6426dc72db95:frontend/src/lib/push.test.js:generic-api-key:15
+# Same deliberately non-secret Web Push fixture after its test-only move.
+477fc07f8bd71c859ae5059c475f6f178ca443b2:frontend/src/lib/push.test.js:generic-api-key:15

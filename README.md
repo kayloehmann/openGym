@@ -299,11 +299,11 @@ two weeks after it.
 
 ### Where the code lives
 
-GitHub is the home of the project. [gitlab.com/DuarteSantos8/opengym](https://gitlab.com/DuarteSantos8/opengym)
-is a mirror, updated by a GitHub Actions workflow on every push to `main` and every release tag. It
-exists because its CI builds the release artifacts: the signed APK, the multi-arch images and the
-SBOMs. Nothing is merged there by hand. In the changelog, `!NN` refers to a GitLab merge request
-from the weeks in August and September 2026 when the project lived there.
+This operational fork is authoritative on Gitea. Its GitHub repository is a downstream push mirror
+with no workflows or write-back automation. Source gates run in Gitea Actions; the manual Apple
+Container check is post-main only. This fork has no tags or releases and publishes no images, APKs,
+Pages site, or other release artifacts. See [CI and forge ownership](docs/CI.md). Historical links,
+badges and funding metadata above describe the upstream project and are kept for attribution.
 
 ## How openGym is built
 
