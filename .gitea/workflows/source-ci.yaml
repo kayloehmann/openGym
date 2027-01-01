@@ -22,7 +22,7 @@ jobs:
     runs-on: macstudio-wave1
     timeout-minutes: 20
     container:
-      image: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
+      image: node:22-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -45,12 +45,12 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run format:check
       - name: Validate Renovate configuration
-        uses: docker://renovate/renovate:45.6.6@sha256:6892ec4dda6c07804798c43079b5c940aabb800285407253df30d15ba8cc5640
+        uses: docker://renovate/renovate:45.60.7@sha256:2fb0e4337d1151b459aee23f1e296afa8b49d06df7561ffc629305180ddcd485
         with:
           entrypoint: renovate-config-validator
           args: renovate.json
       - name: Lint Gitea workflows
-        uses: docker://rhysd/actionlint:1.7.10@sha256:ef8299f97635c4c30e2298f48f30763ab782a4ad2c95b744649439a039421e36
+        uses: docker://rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
         with:
           args: -color -shellcheck= -pyflakes= -ignore='label "macstudio-wave1" is unknown' .gitea/workflows/source-ci.yaml .gitea/workflows/trusted-container-smoke.yaml
 
@@ -58,7 +58,7 @@ jobs:
     runs-on: macstudio-wave1
     timeout-minutes: 20
     container:
-      image: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
+      image: node:22-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: {persist-credentials: false}
@@ -81,7 +81,7 @@ jobs:
     runs-on: macstudio-wave1
     timeout-minutes: 15
     container:
-      image: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
+      image: node:22-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: {persist-credentials: false}
@@ -96,7 +96,7 @@ jobs:
     runs-on: macstudio-wave1
     timeout-minutes: 20
     container:
-      image: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
+      image: node:22-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: {persist-credentials: false}
@@ -113,7 +113,7 @@ jobs:
     runs-on: macstudio-wave1
     timeout-minutes: 15
     container:
-      image: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
+      image: node:22-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: {persist-credentials: false}
